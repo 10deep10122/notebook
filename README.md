@@ -39,6 +39,8 @@ Noter og chats gemmes automatisk i browserens `localStorage`. GitHub- og Gemini-
 
 GitHub-sync er kun tilgængelig for admin og skriver til `data`-branchen. Almindelige brugere kan vælge Privat/Offentlig pr. note, men offentlige noter vises kun til brugere i samme hovedgruppe.
 
+Admin kan slette/arkivere en bruger uden at slette kontoen eller gamle noter. En arkiveret bruger kan fortsat logge ind og læse/redigere eksisterende noter, men kan ikke oprette nye sider, notesbøger eller sektioner. Admin kan genaktivere brugeren og ændre dens gruppemedlemskaber. Hovedgrupper kan omdøbes eller slettes; ved gruppesletning bevares historiske noter og beskeder, mens tilknyttede chats arkiveres.
+
 OneDrive-backup bruger browserens mappevælger til at skrive Word-kompatible `.doc`-filer direkte til en lokalt synkroniseret personlig OneDrive-mappe. Ingen Microsoft-token gemmes. Hvis mappeadgang ikke understøttes, downloades filerne lokalt.
 
 GitHub-sync skriver en enkelt fil til `data/nordnote.json`. I en rigtig produktion bør loginvalidering og AI-kald flyttes til en backend, så tokens og adgangskoder aldrig håndteres i browseren.

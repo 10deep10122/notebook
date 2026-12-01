@@ -1,4 +1,4 @@
-const CACHE = 'nordnote-v3';
+const CACHE = 'nordnote-v4';
 const ASSETS = ['./', './index.html', './assets/css/styles.css', './assets/js/app.js', './assets/images/nordnote-logo.png', './manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))));

@@ -77,9 +77,10 @@
     migrated.users.forEach((user, index) => {
       user.color = grayPalette[index % grayPalette.length];
       if (!Array.isArray(user.groupIds)) user.groupIds = index < 3 ? ['g-school'] : ['g-work'];
+      if (typeof user.canCreateNotes !== 'boolean') user.canCreateNotes = true;
     });
     const admin = migrated.users.find(user => user.id === 'u-admin');
-    if (admin) Object.assign(admin, { name: 'Sunke', username: 'sunke', avatar: 'SU', role: 'admin', groupIds: migrated.workspaceGroups.map(group => group.id), color: '#d7d9de' });
+    if (admin) Object.assign(admin, { name: 'Sunke', username: 'sunke', avatar: 'SU', role: 'admin', groupIds: migrated.workspaceGroups.map(group => group.id), color: '#d7d9de', canCreateNotes: true });
     const adminCode = migrated.accessCodes.find(item => item.userId === 'u-admin');
     if (adminCode) { adminCode.code = '1234'; adminCode.active = true; }
     else migrated.accessCodes.push({ code: '1234', userId: 'u-admin', createdAt: now(), active: true });
@@ -143,6 +144,7 @@
   function currentPage() { return getPage(activePageId); }
   function currentBook() { return getNotebook(activeNotebookId); }
   function isPageEditable(page = currentPage()) { return Boolean(page && currentUser && (page.authorId === currentUser.id || page.collaborators?.includes(currentUser.id) || currentUser.role === 'admin')); }
+  function mayCreateNotes(user = currentUser) { return Boolean(user && (user.role === 'admin' || user.canCreateNotes !== false)); }
   function sharesGroup(userA, userB) {
     if (!userA || !userB) return false;
     if (userA.role === 'admin' || userB.role === 'admin') return true;
@@ -193,6 +195,11 @@
     $('#authorAvatar').style.background = currentUser.color;
     $('#adminButton').classList.toggle('is-hidden', currentUser.role !== 'admin');
     $('#syncButton').classList.toggle('is-hidden', currentUser.role !== 'admin');
+    const creationAllowed = mayCreateNotes();
+    $('#newPageButton').disabled = !creationAllowed;
+    $('#newPageButton').title = creationAllowed ? 'Opret ny side' : 'Din bruger kan kun tilgå eksisterende noter';
+    $('#addNotebookButton').disabled = !creationAllowed;
+    $$('[data-action="new-page"]').forEach(button => { button.disabled = !creationAllowed; });
     $('#workspaceName').textContent = currentUser.role === 'admin' ? 'Administration' : 'Personligt';
     const availableChats = allowedChats();
     if (!availableChats.some(chat => chat.id === activeChatId)) activeChatId = availableChats[0]?.id || null;
@@ -225,7 +232,7 @@
   function renderSections() {
     const book = currentBook();
     $('#activeNotebookName').textContent = book?.name || 'Fællesskab';
-    $('#sectionTabs').innerHTML = book ? book.sections.map(section => `<button class="section-tab ${section.id === activeSectionId ? 'is-active' : ''}" style="--section-color:${escapeHtml(section.color)}" data-section-id="${escapeHtml(section.id)}">${escapeHtml(section.name)}</button>`).join('') + '<button class="section-tab add-section" data-add-section title="Ny sektion">+</button>' : '';
+    $('#sectionTabs').innerHTML = book ? book.sections.map(section => `<button class="section-tab ${section.id === activeSectionId ? 'is-active' : ''}" style="--section-color:${escapeHtml(section.color)}" data-section-id="${escapeHtml(section.id)}">${escapeHtml(section.name)}</button>`).join('') + (mayCreateNotes() ? '<button class="section-tab add-section" data-add-section title="Ny sektion">+</button>' : '') : '';
     $$('.section-tab[data-section-id]').forEach(button => button.addEventListener('click', () => selectSection(button.dataset.sectionId)));
     $('[data-add-section]')?.addEventListener('click', addSection);
   }
@@ -320,6 +327,7 @@
   }
 
   function createPage() {
+    if (!mayCreateNotes()) return toast('Din bruger er arkiveret og kan kun arbejde videre i eksisterende noter.', 'error');
     let book = currentBook();
     if (!book || book.ownerId !== currentUser.id) {
       book = ownerNotebooks()[0];
@@ -336,6 +344,7 @@
     $('#noteTitle').focus(); $('#noteTitle').select();
   }
   function addNotebook() {
+    if (!mayCreateNotes()) return toast('Din bruger kan ikke oprette flere notesbøger.', 'error');
     const name = prompt('Hvad skal notesbogen hedde?', 'Ny notesbog');
     if (!name?.trim()) return;
     const palette = ['#d7d9de','#b9bcc1','#9da0a6','#7f8389'];
@@ -343,6 +352,7 @@
     state.notebooks.push(book); persistState(); selectNotebook(book.id); createPage();
   }
   function addSection() {
+    if (!mayCreateNotes()) return toast('Din bruger kan ikke oprette flere sektioner.', 'error');
     const book = currentBook();
     if (!book || book.ownerId !== currentUser.id) return;
     const name = prompt('Navn på den nye sektion:', 'Ny sektion');
@@ -451,7 +461,7 @@
     $('#chatList').innerHTML = chats.map(chat => {
       const last = chat.messages.at(-1);
       const group = state.workspaceGroups.find(item => item.id === chat.groupId);
-      return `<button class="chat-list-item ${chat.id === activeChatId ? 'is-active' : ''}" data-chat-id="${escapeHtml(chat.id)}"><span class="chat-avatar">${escapeHtml(initials(chatLabel(chat)))}</span><strong>${escapeHtml(chatLabel(chat))}</strong><time>${last ? escapeHtml(formatDate(last.createdAt)) : ''}</time><span>${escapeHtml(last?.text || group?.name || 'Ny chat')}</span></button>`;
+      return `<button class="chat-list-item ${chat.id === activeChatId ? 'is-active' : ''}" data-chat-id="${escapeHtml(chat.id)}"><span class="chat-avatar">${escapeHtml(initials(chatLabel(chat)))}</span><strong>${escapeHtml(chatLabel(chat))}${chat.archived ? ' · arkiveret' : ''}</strong><time>${last ? escapeHtml(formatDate(last.createdAt)) : ''}</time><span>${escapeHtml(last?.text || group?.name || chat.archivedGroupName || 'Ny chat')}</span></button>`;
     }).join('') || '<p class="field-hint" style="padding:16px">Ingen chats i denne hovedgruppe.</p>';
     $$('[data-chat-id]').forEach(button => button.addEventListener('click', () => { activeChatId = button.dataset.chatId; renderChats(); renderChat(); }));
     $('.chat-badge').textContent = String(chats.length);
@@ -468,7 +478,7 @@
     $('#messageInput').disabled = false;
     const group = state.workspaceGroups.find(item => item.id === chat.groupId);
     const memberNames = chat.members.map(id => getUser(id)?.name).filter(Boolean).join(', ');
-    $('#chatHeader').innerHTML = `<span class="chat-avatar">${escapeHtml(initials(chatLabel(chat)))}</span><div><strong>${escapeHtml(chatLabel(chat))}</strong><small>${escapeHtml(group?.name || 'Hovedgruppe')} · ${escapeHtml(memberNames)}${currentUser.role === 'admin' && !chat.members.includes(currentUser.id) ? ' · adminadgang' : ''}</small></div>`;
+    $('#chatHeader').innerHTML = `<span class="chat-avatar">${escapeHtml(initials(chatLabel(chat)))}</span><div><strong>${escapeHtml(chatLabel(chat))}</strong><small>${escapeHtml(group?.name || chat.archivedGroupName || 'Slettet hovedgruppe')}${chat.archived ? ' · arkiveret' : ''} · ${escapeHtml(memberNames)}${currentUser.role === 'admin' && !chat.members.includes(currentUser.id) ? ' · adminadgang' : ''}</small></div>`;
     $('#chatThread').innerHTML = '<p class="chat-day">Privat samtale · kun gruppens medlemmer og admin</p>' + chat.messages.map(message => {
       const user = getUser(message.userId);
       const mine = message.userId === currentUser.id;
@@ -506,8 +516,10 @@
     $('#newUserGroups').innerHTML = state.workspaceGroups.map(group => `<option value="${escapeHtml(group.id)}" ${selected.has(group.id) ? 'selected' : ''}>${escapeHtml(group.name)}</option>`).join('');
     $('#workspaceGroupList').innerHTML = state.workspaceGroups.map(group => {
       const count = state.users.filter(user => user.groupIds?.includes(group.id)).length;
-      return `<span class="workspace-group-chip">${escapeHtml(group.name)} · ${count} brugere</span>`;
+      return `<div class="workspace-group-chip"><span>${escapeHtml(group.name)} · ${count} brugere</span><button type="button" data-group-edit="${escapeHtml(group.id)}">Omdøb</button><button type="button" class="danger-action" data-group-delete="${escapeHtml(group.id)}">Slet</button></div>`;
     }).join('');
+    $$('[data-group-edit]').forEach(button => button.addEventListener('click', () => renameWorkspaceGroup(button.dataset.groupEdit)));
+    $$('[data-group-delete]').forEach(button => button.addEventListener('click', () => deleteWorkspaceGroup(button.dataset.groupDelete)));
   }
   function createWorkspaceGroup() {
     if (currentUser.role !== 'admin') return;
@@ -516,6 +528,29 @@
     if (state.workspaceGroups.some(group => group.name.toLowerCase() === name.toLowerCase())) return toast('Hovedgruppen findes allerede.', 'error');
     const group = { id: uid('g'), name, createdAt: now() };
     state.workspaceGroups.push(group); currentUser.groupIds.push(group.id); $('#newWorkspaceGroup').value = ''; persistState(); renderWorkspaceGroups(); toast(`${name} er oprettet.`);
+  }
+  function renameWorkspaceGroup(groupId) {
+    if (currentUser.role !== 'admin') return;
+    const group = state.workspaceGroups.find(item => item.id === groupId);
+    if (!group) return;
+    const name = prompt('Nyt navn på hovedgruppen:', group.name);
+    if (!name?.trim() || name.trim() === group.name) return;
+    if (state.workspaceGroups.some(item => item.id !== groupId && item.name.toLowerCase() === name.trim().toLowerCase())) return toast('En hovedgruppe har allerede dette navn.', 'error');
+    group.name = name.trim(); persistState(); renderAll(); toast('Hovedgruppen er omdøbt.');
+  }
+  function deleteWorkspaceGroup(groupId) {
+    if (currentUser.role !== 'admin') return;
+    if (state.workspaceGroups.length <= 1) return toast('Den sidste hovedgruppe kan ikke slettes.', 'error');
+    const group = state.workspaceGroups.find(item => item.id === groupId);
+    if (!group) return;
+    const affectedUsers = state.users.filter(user => user.role !== 'admin' && user.groupIds?.includes(groupId)).length;
+    const affectedChats = state.chats.filter(chat => chat.groupId === groupId && !chat.archived).length;
+    if (!confirm(`Slet hovedgruppen “${group.name}”? ${affectedUsers} brugere mister gruppetilhørsforholdet. ${affectedChats} chats arkiveres, men ingen noter eller beskeder slettes.`)) return;
+    state.workspaceGroups = state.workspaceGroups.filter(item => item.id !== groupId);
+    state.users.forEach(user => user.groupIds = (user.groupIds || []).filter(id => id !== groupId));
+    state.chats.forEach(chat => { if (chat.groupId === groupId) { chat.archived = true; chat.archivedGroupName = group.name; } });
+    currentUser.groupIds = state.workspaceGroups.map(item => item.id);
+    persistState(); renderAll(); toast(`Hovedgruppen ${group.name} er slettet. Historiske data er bevaret.`);
   }
 
   function renderCommunity() {
@@ -865,9 +900,37 @@
     $('#adminUserList').innerHTML = state.users.map(user => {
       const code = state.accessCodes.find(item => item.userId === user.id && item.active);
       const groups = (user.groupIds || []).map(id => state.workspaceGroups.find(group => group.id === id)?.name).filter(Boolean).join(', ');
-      return `<div class="admin-user"><strong>${escapeHtml(user.name)} · @${escapeHtml(user.username)}</strong><span>${escapeHtml(user.role === 'admin' ? 'Administrator · alle grupper' : groups || 'Ingen hovedgruppe')}</span><small>${code ? escapeHtml(code.code) : 'Ingen aktiv kode'}</small></div>`;
+      const archived = user.role !== 'admin' && user.canCreateNotes === false;
+      return `<div class="admin-user ${archived ? 'is-archived' : ''}"><strong>${escapeHtml(user.name)} · @${escapeHtml(user.username)}</strong><span>${escapeHtml(user.role === 'admin' ? 'Administrator · alle grupper' : `${groups || 'Ingen hovedgruppe'}${archived ? ' · arkiveret' : ''}`)}</span><small>${code ? escapeHtml(code.code) : 'Ingen aktiv kode'}</small>${user.role === 'admin' ? '' : `<div class="admin-user-actions"><button type="button" data-user-groups="${escapeHtml(user.id)}">Redigér grupper</button><button type="button" class="${archived ? '' : 'danger-action'}" data-user-archive="${escapeHtml(user.id)}">${archived ? 'Genaktivér' : 'Slet/arkivér bruger'}</button></div>`}</div>`;
     }).join('');
+    $$('[data-user-archive]').forEach(button => button.addEventListener('click', () => toggleUserArchive(button.dataset.userArchive)));
+    $$('[data-user-groups]').forEach(button => button.addEventListener('click', () => editUserGroups(button.dataset.userGroups)));
     renderWorkspaceGroups();
+  }
+  function toggleUserArchive(userId) {
+    if (currentUser.role !== 'admin') return;
+    const user = getUser(userId);
+    if (!user || user.role === 'admin') return;
+    const willArchive = user.canCreateNotes !== false;
+    if (willArchive && !confirm(`Arkivér ${user.name}? Brugeren kan stadig logge ind og redigere gamle noter, men kan ikke oprette nye.`)) return;
+    user.canCreateNotes = !willArchive;
+    persistState(); renderAdminUsers();
+    toast(willArchive ? `${user.name} er arkiveret. Gamle noter og login er bevaret.` : `${user.name} kan igen oprette nye noter.`);
+  }
+  function editUserGroups(userId) {
+    if (currentUser.role !== 'admin') return;
+    const user = getUser(userId);
+    if (!user || user.role === 'admin') return;
+    const currentNames = (user.groupIds || []).map(id => state.workspaceGroups.find(group => group.id === id)?.name).filter(Boolean).join(', ');
+    const available = state.workspaceGroups.map(group => group.name).join(', ');
+    const answer = prompt(`Skriv gruppenavne adskilt med komma.\nMulige grupper: ${available}`, currentNames);
+    if (answer === null) return;
+    const requested = answer.split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+    const matches = state.workspaceGroups.filter(group => requested.includes(group.name.toLowerCase()));
+    const unknown = requested.filter(name => !state.workspaceGroups.some(group => group.name.toLowerCase() === name));
+    if (unknown.length) return toast(`Ukendte grupper: ${unknown.join(', ')}`, 'error');
+    user.groupIds = matches.map(group => group.id);
+    persistState(); renderAdminUsers(); toast(`${user.name}s grupper er opdateret.`);
   }
   function generateAccessCode() {
     if (currentUser.role !== 'admin') return;
@@ -877,7 +940,7 @@
     if (!name || !username) return toast('Udfyld både navn og brugernavn.', 'error');
     if (!groupIds.length) return toast('Vælg mindst én hovedgruppe.', 'error');
     if (state.users.some(user => user.username.toLowerCase() === username)) return toast('Brugernavnet er allerede taget.', 'error');
-    const user = { id: uid('u'), name, username, role: 'user', avatar: initials(name), color: ['#d7d9de','#b9bcc1','#9da0a6','#7f8389'][state.users.length % 4], groupIds };
+    const user = { id: uid('u'), name, username, role: 'user', avatar: initials(name), color: ['#d7d9de','#b9bcc1','#9da0a6','#7f8389'][state.users.length % 4], groupIds, canCreateNotes: true };
     const code = `NORD-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
     state.users.push(user); state.accessCodes.push({ code, userId: user.id, createdAt: now(), active: true });
     const book = { id: uid('n'), ownerId: user.id, name: 'Mine noter', color: '#d7d9de', sections: [{ id: uid('s'), name: 'Noter', color: '#d7d9de' }] };
