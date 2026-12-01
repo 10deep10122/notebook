@@ -62,6 +62,9 @@
   let showingTrash = false;
   let activeChatId = 'c-school-project';
   let oneDriveFolderHandle = null;
+  let localDataFolderHandle = null;
+  let localDataWriteTimer = null;
+  let suppressLocalDataWrite = false;
 
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
   function migrateState(saved) {
@@ -103,6 +106,7 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const saveState = $('#saveState');
     if (saveState) saveState.textContent = label;
+    if (!suppressLocalDataWrite) queueLocalDataWrite();
   }
   function escapeHtml(value = '') {
     return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -691,6 +695,138 @@
     persistState('Synkroniseret med GitHub'); toast('Noter og brugerkoder er synkroniseret med GitHub.');
   }
 
+  function openHandleDatabase() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('nordnote.local-handles', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('handles');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function storeLocalDataHandle(handle) {
+    const db = await openHandleDatabase();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction('handles', 'readwrite');
+      transaction.objectStore('handles').put(handle, 'local-data-folder');
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+  }
+  async function restoreStoredLocalDataHandle() {
+    const db = await openHandleDatabase();
+    const handle = await new Promise((resolve, reject) => {
+      const request = db.transaction('handles').objectStore('handles').get('local-data-folder');
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return handle;
+  }
+  async function localDataPermission(handle, request = false) {
+    if (!handle) return false;
+    const options = { mode: 'readwrite' };
+    if ((await handle.queryPermission(options)) === 'granted') return true;
+    return request && (await handle.requestPermission(options)) === 'granted';
+  }
+  async function readLocalDataFile() {
+    if (!localDataFolderHandle) return null;
+    const fileHandle = await localDataFolderHandle.getFileHandle('nordnote.json', { create: true });
+    const file = await fileHandle.getFile();
+    if (!file.size) return null;
+    try { return JSON.parse(await file.text()); }
+    catch { throw new Error('nordnote.json indeholder ugyldig JSON'); }
+  }
+  async function writeLocalDataFile() {
+    if (!localDataFolderHandle || !(await localDataPermission(localDataFolderHandle))) return false;
+    const fileHandle = await localDataFolderHandle.getFileHandle('nordnote.json', { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify(state, null, 2));
+    await writable.close();
+    return true;
+  }
+  function queueLocalDataWrite() {
+    if (!localDataFolderHandle) return;
+    clearTimeout(localDataWriteTimer);
+    localDataWriteTimer = setTimeout(() => writeLocalDataFile().then(written => {
+      if (written) $('#localDataStatus').textContent = `Forbundet: ${localDataFolderHandle.name} · sidst gemt ${new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}`;
+    }).catch(error => toast(`Lokal data kunne ikke gemmes: ${error.message}`, 'error')), 550);
+  }
+  function isValidLocalData(data) {
+    return Boolean(data?.meta?.updatedAt && Array.isArray(data.users) && Array.isArray(data.pages) && Array.isArray(data.chats));
+  }
+  function activateExternalState(data, message) {
+    suppressLocalDataWrite = true;
+    state = migrateState(data);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    suppressLocalDataWrite = false;
+    const sessionId = sessionStorage.getItem(SESSION_USER_KEY);
+    currentUser = sessionId ? getUser(sessionId) : null;
+    if (currentUser) initialiseUserView();
+    else { sessionStorage.removeItem(SESSION_USER_KEY); $('#loginScreen').classList.remove('is-hidden'); $('#appShell').classList.add('is-hidden'); }
+    if (message) toast(message);
+  }
+  async function syncLocalDataFolder(requestPermission = false) {
+    if (!localDataFolderHandle) return connectLocalDataFolder();
+    if (!(await localDataPermission(localDataFolderHandle, requestPermission))) {
+      $('#localDataStatus').textContent = 'Datamappen er husket, men kræver ny adgang. Klik “Indlæs og gem nu”.';
+      return false;
+    }
+    const diskState = await readLocalDataFile();
+    const diskIsNewer = isValidLocalData(diskState) && new Date(diskState.meta.updatedAt) > new Date(state.meta.updatedAt);
+    if (diskIsNewer) {
+      activateExternalState(diskState, 'Nyere data blev indlæst fra data/nordnote.json.');
+    } else {
+      await writeLocalDataFile();
+    }
+    $('#localDataStatus').textContent = `Forbundet: ${localDataFolderHandle.name}. Alle ændringer gemmes automatisk i nordnote.json.`;
+    return true;
+  }
+  async function connectLocalDataFolder() {
+    if (!window.showDirectoryPicker) return toast('Åbn index.html i Chrome eller Edge for at bruge en lokal datamappe.', 'error');
+    try {
+      localDataFolderHandle = await window.showDirectoryPicker({ id: 'nordnote-local-data', mode: 'readwrite', startIn: 'documents' });
+      if (!(await localDataPermission(localDataFolderHandle, true))) return;
+      await storeLocalDataHandle(localDataFolderHandle);
+      await syncLocalDataFolder(false);
+    } catch (error) {
+      if (error.name !== 'AbortError') toast(`Datamappen kunne ikke åbnes: ${error.message}`, 'error');
+    }
+  }
+  async function restoreLocalDataFolder() {
+    try {
+      localDataFolderHandle = await restoreStoredLocalDataHandle();
+      if (!localDataFolderHandle) return;
+      if (await localDataPermission(localDataFolderHandle)) await syncLocalDataFolder(false);
+      else $('#localDataStatus').textContent = `Husket mappe: ${localDataFolderHandle.name}. Klik “Indlæs og gem nu” for at genforbinde.`;
+    } catch (error) { console.warn('Kunne ikke gendanne lokal datamappe', error); }
+  }
+  async function loadAdjacentDataFile() {
+    try {
+      const response = await fetch('../data/nordnote.json', { cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (isValidLocalData(data) && new Date(data.meta.updatedAt) > new Date(state.meta.updatedAt)) activateExternalState(data, 'Nyere data blev automatisk indlæst fra den lokale data-mappe.');
+    } catch { /* file:// kan blokere fetch; mappevælger/import er fallback */ }
+  }
+  function downloadLocalData() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob); link.download = 'nordnote.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 500);
+    toast('nordnote.json er downloadet. Flyt den eventuelt til projektets data-mappe.');
+  }
+  async function importLocalData(file) {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!isValidLocalData(data)) throw new Error('Filen mangler NordNote-data');
+      activateExternalState(data, 'Data blev indlæst fra nordnote.json.');
+      if (localDataFolderHandle) queueLocalDataWrite();
+    } catch (error) { toast(`JSON kunne ikke importeres: ${error.message}`, 'error'); }
+    $('#importLocalDataInput').value = '';
+  }
+
   async function chooseOneDriveFolder() {
     if (!window.showDirectoryPicker) return toast('Din browser understøtter ikke direkte mappebackup. Brug download-fallbacken.', 'error');
     try {
@@ -793,6 +929,8 @@
     $$('[data-ai-prompt]').forEach(button => button.addEventListener('click', () => askAI(button.dataset.aiPrompt)));
     $('#settingsButton').addEventListener('click', openSettings); $$('[data-open-modal="settingsModal"]').forEach(button => button.addEventListener('click', openSettings));
     $('#settingsForm').addEventListener('submit', saveSettings); $('#testGithubButton').addEventListener('click', () => syncGithub().catch(error => toast(error.message, 'error'))); $('#syncButton').addEventListener('click', () => githubToken ? syncGithub().catch(error => toast(error.message, 'error')) : openSettings());
+    $('#connectLocalDataFolder').addEventListener('click', connectLocalDataFolder); $('#syncLocalDataButton').addEventListener('click', () => syncLocalDataFolder(true).catch(error => toast(`Lokal datasynkronisering mislykkedes: ${error.message}`, 'error')));
+    $('#importLocalDataButton').addEventListener('click', () => $('#importLocalDataInput').click()); $('#importLocalDataInput').addEventListener('change', event => importLocalData(event.target.files?.[0])); $('#downloadLocalDataButton').addEventListener('click', downloadLocalData);
     $('#chooseOneDriveFolder').addEventListener('click', chooseOneDriveFolder); $('#backupOneDriveButton').addEventListener('click', () => backupOneDrive(false)); $('#backupAllOneDriveButton').addEventListener('click', () => backupOneDrive(true));
     $('#adminButton').addEventListener('click', () => { renderAdminUsers(); $('#adminModal').showModal(); }); $('#createUserButton').addEventListener('click', generateAccessCode); $('#createWorkspaceGroupButton').addEventListener('click', createWorkspaceGroup); $('#exportDataButton').addEventListener('click', exportData);
     $('#copyCodeButton').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#generatedCode').textContent); toast('Adgangskode kopieret.'); } catch { toast('Markér og kopiér koden manuelt.'); } });
@@ -822,6 +960,7 @@
   }
 
   bindEvents();
+  restoreLocalDataFolder().then(loadAdjacentDataFile);
   const sessionUser = sessionStorage.getItem(SESSION_USER_KEY);
   if (sessionUser && getUser(sessionUser)) { currentUser = getUser(sessionUser); $('#loginScreen').classList.add('is-hidden'); $('#appShell').classList.remove('is-hidden'); initialiseUserView(); }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});

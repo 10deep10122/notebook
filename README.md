@@ -11,7 +11,17 @@ cd dist
 python -m http.server 4173
 ```
 
-Åbn `http://localhost:4173`.
+Du kan nu dobbeltklikke på projektets `index.html` i startmappen. Den åbner automatisk `dist/index.html`.
+
+For automatisk læsning af `data/nordnote.json` kan projektet også startes som lokal webserver:
+
+```powershell
+python -m http.server 4174
+```
+
+Åbn derefter `http://localhost:4174/index.html`.
+
+Under **Indstillinger → Lokal datamappe** vælger du projektets `data`-mappe. Chrome/Edge husker mappevalget og skriver herefter alle ændringer automatisk til `data/nordnote.json`. Hvis browseren ikke understøtter mappeadgang, bruges knapperne **Importér JSON** og **Download JSON**.
 
 - Demo-login: `alex` / `NORD-2026`
 - Admin-login: `sunke` / `1234`

@@ -348,6 +348,7 @@ input::placeholder, textarea::placeholder { color: #646a66; }
 .settings-section .wide { margin-top: 10px; }
 .security-note { margin: 15px 1px; color: #656c66; font-size: .65rem; line-height: 1.5; }
 .backup-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.local-data-actions { grid-template-columns: 1fr 1fr; }
 .admin-create { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding-bottom: 17px; border-bottom: 1px solid var(--line-soft); }
 .admin-create button { grid-column: 1 / -1; }
 .code-result { display: flex; align-items: center; gap: 12px; margin: 14px 0; padding: 12px; border: 1px solid rgba(215,217,222,.18); border-radius: 9px; background: rgba(215,217,222,.06); }
