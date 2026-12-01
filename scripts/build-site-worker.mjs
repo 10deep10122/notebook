@@ -134,8 +134,8 @@ export default {
 `;
 
 await rm(outputRoot, { recursive: true, force: true });
-await mkdir(join(outputRoot, 'server'), { recursive: true });
+await mkdir(join(outputRoot, 'dist', 'server'), { recursive: true });
 await mkdir(join(outputRoot, '.openai'), { recursive: true });
-await writeFile(join(outputRoot, 'server', 'index.js'), worker);
+await writeFile(join(outputRoot, 'dist', 'server', 'index.js'), worker);
 await writeFile(join(outputRoot, '.openai', 'hosting.json'), await readFile(join(projectRoot, '.openai', 'hosting.json')));
 console.log(`Built Sites Worker with ${Object.keys(assets).length} embedded assets.`);
