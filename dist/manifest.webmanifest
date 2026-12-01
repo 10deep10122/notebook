@@ -1,0 +1,10 @@
+{
+  "name": "NordNote",
+  "short_name": "NordNote",
+  "description": "Noter, samarbejde og AI i ét roligt arbejdsrum.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0a0b0f",
+  "theme_color": "#0a0b0f",
+  "icons": []
+}
