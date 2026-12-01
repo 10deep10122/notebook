@@ -32,19 +32,21 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/></symbol>
     <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2.8a9.3 9.3 0 0 0-2.9 18.1c.5.1.6-.2.6-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 0 1.6 1 1.6 1 .9 1.6 2.4 1.1 2.9.9.1-.7.4-1.1.7-1.3-2.2-.3-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.8-2.3 4.6-4.6 4.9.4.3.7.9.7 1.9v2.7c0 .3.2.6.7.5A9.3 9.3 0 0 0 12 2.8z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-5 4z"/><path d="M8 9h8M8 13h5"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11 3 3L7 23zM14 4l1-3 1 3 3 1-3 1-1 3-1-3-3-1zM20 13l.7-2 .7 2 2 .7-2 .7-.7 2-.7-2-2-.7z"/></symbol>
   </svg>
 
   <section class="login-screen" id="loginScreen">
     <div class="login-ambient ambient-one"></div><div class="login-ambient ambient-two"></div>
     <div class="login-card">
-      <div class="login-brand"><span class="brand-mark">N</span><span>NordNote</span></div>
+      <div class="login-brand"><span class="brand-mark"><img src="assets/images/nordnote-logo.png" alt=""></span><span>NordNote</span></div>
       <p class="eyebrow">DIT DIGITALE ARBEJDSRUM</p>
       <h1>Tanker, samlet<br><span>ét roligt sted.</span></h1>
       <p class="login-copy">Skriv, del og byg videre med venner og AI — uden at miste overblikket.</p>
       <form id="loginForm" class="login-form">
-        <label for="accessCode">Adgangskode</label>
-        <div class="input-with-button"><input id="accessCode" autocomplete="one-time-code" placeholder="F.eks. NORD-2026" required><button type="submit" class="primary-button">Fortsæt</button></div>
-        <p class="field-hint" id="loginHint">Demo: <button type="button" class="text-action" data-fill-code="NORD-2026">NORD-2026</button> · Admin: <button type="button" class="text-action" data-fill-code="ADMIN-2026">ADMIN-2026</button></p>
+        <div class="login-fields"><label for="loginUsername">Brugernavn<input id="loginUsername" autocomplete="username" placeholder="f.eks. sunke" required></label><label for="accessCode">Adgangskode<input id="accessCode" type="password" autocomplete="current-password" placeholder="Din kode" required></label></div>
+        <button type="submit" class="primary-button wide">Log ind</button>
+        <p class="field-hint" id="loginHint">Demo: <button type="button" class="text-action" data-fill-user="alex" data-fill-code="NORD-2026">alex / NORD-2026</button> · Admin: <button type="button" class="text-action" data-fill-user="sunke" data-fill-code="1234">sunke / 1234</button></p>
       </form>
       <div class="login-foot"><span><i></i> Lokal autosave</span><span>GitHub-klar</span><span>AI-klar</span></div>
     </div>
@@ -52,11 +54,12 @@
 
   <main class="app-shell is-hidden" id="appShell">
     <aside class="icon-rail" aria-label="Primær navigation">
-      <button class="rail-brand" title="NordNote">N</button>
+      <button class="rail-brand" title="NordNote"><img src="assets/images/nordnote-logo.png" alt="NordNote"></button>
       <nav>
         <button class="rail-button is-active" data-view="notes" title="Noter"><svg><use href="#i-note"/></svg></button>
         <button class="rail-button" data-view="search" title="Søg"><svg><use href="#i-search"/></svg></button>
         <button class="rail-button" data-view="community" title="Fælles noter"><svg><use href="#i-users"/></svg><span class="rail-badge">3</span></button>
+        <button class="rail-button" data-view="chat" title="Chats"><svg><use href="#i-chat"/></svg><span class="rail-badge chat-badge">2</span></button>
         <button class="rail-button" data-view="favorites" title="Favoritter"><svg><use href="#i-star"/></svg></button>
       </nav>
       <div class="rail-bottom">
@@ -94,7 +97,9 @@
         <div class="section-tabs" id="sectionTabs"></div>
         <div class="topbar-actions">
           <div class="presence" id="presence"><span class="presence-avatar a1">S</span><span class="presence-avatar a2">M</span><span class="presence-count">+2</span></div>
+          <button class="secondary-button visibility-button" id="visibilityButton" title="Vælg om noten er privat eller offentlig"><svg><use href="#i-users"/></svg><span id="visibilityLabel">Privat</span></button>
           <button class="secondary-button" id="shareButton"><svg><use href="#i-share"/></svg><span>Del</span></button>
+          <button class="secondary-button rewrite-button" id="rewriteButton" title="Renskriv noter med AI"><svg><use href="#i-wand"/></svg><span>Renskriv noter</span></button>
           <button class="icon-button cloud-button" id="syncButton" title="Synkroniser med GitHub"><svg><use href="#i-cloud"/></svg><span class="sync-dot"></span></button>
           <button class="ai-toggle" id="aiToggle"><svg><use href="#i-spark"/></svg><span>Spørg AI</span></button>
         </div>
@@ -106,11 +111,20 @@
         <div class="note-meta"><div class="author-chip"><span class="avatar avatar-tiny" id="authorAvatar">A</span><span>Skrevet af <strong id="authorName">Alex</strong></span></div><span class="meta-divider"></span><span id="updatedAt">Gemmer automatisk</span><button class="favorite-toggle" id="favoriteButton" title="Tilføj til favoritter"><svg><use href="#i-star"/></svg></button></div>
         <div class="format-toolbar" role="toolbar" aria-label="Formatering">
           <button data-command="bold" title="Fed"><svg><use href="#i-bold"/></svg></button>
-          <button data-command="formatBlock" data-value="h2" class="text-tool">H2</button>
+          <button data-command="italic" class="text-tool italic-tool" title="Kursiv">I</button>
+          <button data-command="underline" class="text-tool underline-tool" title="Understregning">U</button>
+          <select id="formatBlockSelect" title="Teksttype"><option value="p">Brødtekst</option><option value="h2">Overskrift 2</option><option value="h3">Overskrift 3</option><option value="blockquote">Citat</option></select>
+          <select id="fontFamilySelect" title="Skrifttype"><option value="Inter">Sans</option><option value="Georgia">Serif</option><option value="Arial">Arial</option><option value="Courier New">Mono</option></select>
+          <select id="fontSizeSelect" title="Skriftstørrelse"><option value="2">Lille</option><option value="3" selected>Normal</option><option value="4">Stor</option><option value="5">Ekstra stor</option><option value="6">Meget stor</option></select>
           <span></span>
           <button data-command="insertUnorderedList" title="Punktliste"><svg><use href="#i-list"/></svg></button>
           <button data-command="insertHTML" data-value="<div class='task-line'><input type='checkbox'> Ny opgave</div>" title="Tjekliste"><svg><use href="#i-check"/></svg></button>
+          <button data-command="justifyLeft" class="text-tool" title="Venstrejuster">≡</button>
+          <button data-command="justifyCenter" class="text-tool" title="Centrér">☰</button>
+          <button data-command="justifyRight" class="text-tool" title="Højrejuster">≡</button>
           <span></span>
+          <label class="color-tool" title="Tekstfarve"><input type="color" id="textColorInput" value="#d7d9de"><i>A</i></label>
+          <label class="color-tool" title="Markeringsfarve"><input type="color" id="highlightColorInput" value="#5b5e66"><i>▰</i></label>
           <button id="googleButton" title="Søg markeret tekst på Google"><svg><use href="#i-google"/></svg><b>Google</b></button>
           <button id="aiRewriteButton" title="Forbedr markeret tekst med AI"><svg><use href="#i-spark"/></svg><b>Forbedr</b></button>
         </div>
@@ -121,6 +135,10 @@
 
       <section class="empty-view is-hidden" id="emptyView"><div class="empty-icon"><svg><use href="#i-note"/></svg></div><h2>Vælg en note</h2><p>Åbn en side fra listen, eller opret en ny for at begynde.</p><button class="primary-button" data-action="new-page">Opret en side</button></section>
       <section class="community-view is-hidden" id="communityView"><header><p class="eyebrow">FÆLLES ARBEJDSRUM</p><h1>Noter fra dit netværk</h1><p>Se offentlige noter fra venner og find inspiration.</p></header><label class="community-search"><svg><use href="#i-search"/></svg><input id="communitySearch" placeholder="Søg efter personer, emner eller noter..."></label><div class="community-grid" id="communityGrid"></div></section>
+      <section class="chat-view is-hidden" id="chatView">
+        <aside class="chat-list-panel"><header><div><p class="overline">BESKEDER</p><h2>Chats</h2></div><button class="icon-button" id="newChatButton" title="Ny chat"><svg><use href="#i-plus"/></svg></button></header><p class="admin-chat-note is-hidden" id="adminChatNote">Adminvisning · alle chats</p><label class="side-search"><svg><use href="#i-search"/></svg><input id="chatSearch" placeholder="Søg i chats..."></label><div class="chat-list" id="chatList"></div></aside>
+        <section class="chat-conversation"><header id="chatHeader"></header><div class="chat-thread" id="chatThread"></div><form class="message-composer" id="messageForm"><textarea id="messageInput" rows="1" placeholder="Skriv en besked..."></textarea><button type="submit" class="send-button" title="Send besked"><svg><use href="#i-send"/></svg></button></form></section>
+      </section>
     </section>
 
     <aside class="ai-panel" id="aiPanel" aria-label="AI-assistent">
@@ -146,8 +164,9 @@
   <dialog class="modal" id="settingsModal">
     <form method="dialog" class="modal-card settings-card" id="settingsForm">
       <header><div><p class="overline">INDSTILLINGER</p><h2>Forbind dine værktøjer</h2></div><button value="cancel" class="icon-button"><svg><use href="#i-close"/></svg></button></header>
-      <div class="settings-section"><div class="integration-title"><span class="integration-icon"><svg><use href="#i-github"/></svg></span><div><strong>GitHub cloud</strong><small>Gem noter og adgangskoder i et privat repository</small></div></div><div class="form-grid"><label>Repository<input id="githubRepo" placeholder="brugernavn/repository"></label><label>Branch<input id="githubBranch" value="main"></label><label class="full-width">Fine-grained token<input id="githubToken" type="password" placeholder="Gemmes kun i denne browsersession"></label></div><button type="button" class="secondary-button wide" id="testGithubButton">Test og synkronisér</button></div>
+      <div class="settings-section admin-only" id="githubSettingsSection"><div class="integration-title"><span class="integration-icon"><svg><use href="#i-github"/></svg></span><div><strong>GitHub cloud · kun admin</strong><small>Gem noter, chats og adgangskoder på data-branchen</small></div></div><div class="form-grid"><label>Repository<input id="githubRepo" placeholder="brugernavn/repository"></label><label>Data-branch<input id="githubBranch" value="data"></label><label class="full-width">Fine-grained token<input id="githubToken" type="password" placeholder="Gemmes kun i denne browsersession"></label></div><button type="button" class="secondary-button wide" id="testGithubButton">Test og synkronisér</button></div>
       <div class="settings-section"><div class="integration-title"><span class="integration-icon ai"><svg><use href="#i-spark"/></svg></span><div><strong>Gemini AI</strong><small>Bruger dine valgte noter som kontekst</small></div></div><div class="form-grid"><label>Model<input id="geminiModel" value="gemini-2.5-flash"></label><label class="full-width">API-nøgle<input id="geminiKey" type="password" placeholder="Gemmes kun i denne browsersession"></label></div></div>
+      <div class="settings-section"><div class="integration-title"><span class="integration-icon"><svg><use href="#i-cloud"/></svg></span><div><strong>OneDrive personlig · privat backup</strong><small>Skriv redigerbare Word-backups direkte til din synkroniserede OneDrive-mappe</small></div></div><div class="backup-actions"><button type="button" class="secondary-button" id="chooseOneDriveFolder">Vælg OneDrive-mappe</button><button type="button" class="secondary-button" id="backupOneDriveButton">Aktiv note (.doc)</button><button type="button" class="secondary-button" id="backupAllOneDriveButton">Alle mine noter</button></div><p class="security-note" id="oneDriveStatus">Ingen mappe valgt. Mappen huskes kun i den åbne fane.</p></div>
       <p class="security-note">Nøgler skrives aldrig ind i projektfilerne eller localStorage. De lever kun i den åbne fane.</p>
       <button value="default" class="primary-button wide" id="saveSettingsButton">Gem indstillinger</button>
     </form>
@@ -156,10 +175,22 @@
   <dialog class="modal" id="adminModal">
     <form method="dialog" class="modal-card" id="adminForm">
       <header><div><p class="overline">ADMIN</p><h2>Brugere og adgangskoder</h2></div><button value="cancel" class="icon-button"><svg><use href="#i-close"/></svg></button></header>
-      <div class="admin-create"><label>Navn<input id="newUserName" placeholder="F.eks. Freja"></label><label>Brugernavn<input id="newUsername" placeholder="freja"></label><button type="button" class="primary-button" id="createUserButton">Opret kode</button></div>
+      <div class="admin-create"><label>Navn<input id="newUserName" placeholder="F.eks. Freja"></label><label>Brugernavn<input id="newUsername" placeholder="freja"></label><label class="full-width">Adgang til hovedgrupper<select id="newUserGroups" multiple></select><small>Hold Ctrl/Cmd nede for at vælge flere</small></label><button type="button" class="primary-button" id="createUserButton">Opret bruger og kode</button></div>
       <div class="code-result is-hidden" id="codeResult"><span>Ny adgangskode</span><strong id="generatedCode"></strong><button type="button" class="text-action" id="copyCodeButton">Kopiér</button></div>
       <div class="admin-user-list" id="adminUserList"></div>
+      <section class="group-admin"><div><p class="overline">HOVEDGRUPPER</p><h3>Adskil skole og arbejde</h3></div><div class="input-with-button"><input id="newWorkspaceGroup" placeholder="Ny hovedgruppe"><button type="button" class="secondary-button" id="createWorkspaceGroupButton">Opret</button></div><div class="workspace-group-list" id="workspaceGroupList"></div></section>
       <button type="button" class="secondary-button wide" id="exportDataButton">Eksportér GitHub-data</button>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="chatModal">
+    <form method="dialog" class="modal-card" id="chatCreateForm">
+      <header><div><p class="overline">NY CHAT</p><h2>Start en privat samtale</h2></div><button value="cancel" class="icon-button"><svg><use href="#i-close"/></svg></button></header>
+      <label>Navn på chatten<input class="modal-input" id="chatName" placeholder="F.eks. Projektgruppen"></label>
+      <label>Hovedgruppe<select class="modal-input" id="chatWorkspaceGroup"></select></label>
+      <p class="field-hint">Vælg én person til en privat chat eller flere til en gruppe.</p>
+      <div class="member-picker" id="memberPicker"></div>
+      <button type="button" class="primary-button wide" id="createChatButton">Opret privat chat</button>
     </form>
   </dialog>
 

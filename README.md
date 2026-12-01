@@ -1,6 +1,6 @@
 # NordNote
 
-En mørk, buildless HTML-prototype til et socialt notesprogram med notesbøger, sektioner, sider, offentlig deling, admin-oprettede adgangskoder, GitHub-backup og Gemini-assistent.
+En mørk, buildless HTML-prototype til et socialt notesprogram med notesbøger, sektioner, sider, Word-lignende formatering, offentlig deling inden for hovedgrupper, private chats, admin-oprettede adgangskoder, GitHub-backup, OneDrive-failsafe og Gemini-assistent.
 
 ## Lokal start
 
@@ -13,11 +13,22 @@ python -m http.server 4173
 
 Åbn `http://localhost:4173`.
 
-- Demo-kode: `NORD-2026`
-- Admin-kode: `ADMIN-2026`
+- Demo-login: `alex` / `NORD-2026`
+- Admin-login: `sunke` / `1234`
+
+## Git-branches
+
+- `program`: HTML, CSS, JavaScript, logo og deployment-konfiguration.
+- `data`: separat branche til `data/nordnote.json`, som oprettes af admin-sync.
+
+Repositoryet skal være **privat**, før data-sync bruges. Ellers kan noter, chats og adgangskoder blive synlige for andre.
 
 ## Data og sikkerhed
 
-Noter gemmes automatisk i browserens `localStorage`. GitHub- og Gemini-nøgler gemmes kun i den aktuelle browsersession og skrives aldrig til projektet. Brug et privat GitHub-repository og et begrænset fine-grained token.
+Noter og chats gemmes automatisk i browserens `localStorage`. GitHub- og Gemini-nøgler gemmes kun i den aktuelle browsersession og skrives aldrig til projektet. Brug et privat GitHub-repository og et begrænset fine-grained token.
+
+GitHub-sync er kun tilgængelig for admin og skriver til `data`-branchen. Almindelige brugere kan vælge Privat/Offentlig pr. note, men offentlige noter vises kun til brugere i samme hovedgruppe.
+
+OneDrive-backup bruger browserens mappevælger til at skrive Word-kompatible `.doc`-filer direkte til en lokalt synkroniseret personlig OneDrive-mappe. Ingen Microsoft-token gemmes. Hvis mappeadgang ikke understøttes, downloades filerne lokalt.
 
 GitHub-sync skriver en enkelt fil til `data/nordnote.json`. I en rigtig produktion bør loginvalidering og AI-kald flyttes til en backend, så tokens og adgangskoder aldrig håndteres i browseren.
