@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = 'nordnote.state.v1';
   const SESSION_USER_KEY = 'nordnote.currentUser';
+  const PANEL_SIZE_KEY = 'nordnote.panelSizes.v1';
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const now = () => new Date().toISOString();
@@ -46,7 +47,7 @@
       { id: 'c-school-project', name: 'Skoleprojekt', groupId: 'g-school', members: ['u-alex', 'u-sofie'], createdBy: 'u-alex', createdAt: '2026-11-29T09:00:00.000Z', messages: [{ id: 'm-1', userId: 'u-sofie', text: 'Skal vi samle vores research i den delte note?', createdAt: '2026-12-01T08:20:00.000Z' }, { id: 'm-2', userId: 'u-alex', text: 'Ja, jeg lægger interviewspørgsmålene ind nu.', createdAt: '2026-12-01T08:24:00.000Z' }] },
       { id: 'c-work-team', name: 'Arbejdsteam', groupId: 'g-work', members: ['u-mikkel', 'u-aya'], createdBy: 'u-mikkel', createdAt: '2026-11-28T13:00:00.000Z', messages: [{ id: 'm-3', userId: 'u-aya', text: 'Jeg har delt udkastet. Skriv gerne kommentarer inden fredag.', createdAt: '2026-11-30T14:12:00.000Z' }] }
     ],
-    settings: { githubRepo: '10deep10122/notebook', githubBranch: 'data', geminiModel: 'gemini-2.5-flash' }
+    settings: { githubRepo: '10deep10122/notebook', githubBranch: 'data', geminiModel: 'gemini-flash-latest' }
   };
 
   let state = loadState();
@@ -57,7 +58,6 @@
   let activeView = 'notes';
   let aiUsesAllNotes = true;
   let githubToken = '';
-  let geminiKey = '';
   let saveTimer;
   let showingTrash = false;
   let activeChatId = 'c-school-project';
@@ -73,6 +73,7 @@
     migrated.workspaceGroups = migrated.workspaceGroups?.length ? migrated.workspaceGroups : clone(seedState.workspaceGroups);
     migrated.chats = Array.isArray(migrated.chats) ? migrated.chats : clone(seedState.chats);
     migrated.settings = { ...seedState.settings, ...(migrated.settings || {}), githubBranch: migrated.settings?.githubBranch === 'main' ? 'data' : (migrated.settings?.githubBranch || 'data') };
+    if (migrated.settings.geminiModel === 'gemini-2.5-flash') migrated.settings.geminiModel = 'gemini-flash-latest';
     const grayPalette = ['#d7d9de', '#b9bcc1', '#9da0a6', '#7f8389', '#c9cbd0'];
     migrated.users.forEach((user, index) => {
       user.color = grayPalette[index % grayPalette.length];
@@ -80,9 +81,9 @@
       if (typeof user.canCreateNotes !== 'boolean') user.canCreateNotes = true;
     });
     const admin = migrated.users.find(user => user.id === 'u-admin');
-    if (admin) Object.assign(admin, { name: 'Sunke', username: 'sunke', avatar: 'SU', role: 'admin', groupIds: migrated.workspaceGroups.map(group => group.id), color: '#d7d9de', canCreateNotes: true });
+    if (admin) Object.assign(admin, { username: 'sunke', role: 'admin', groupIds: migrated.workspaceGroups.map(group => group.id), color: '#d7d9de', canCreateNotes: true });
     const adminCode = migrated.accessCodes.find(item => item.userId === 'u-admin');
-    if (adminCode) { adminCode.code = '1234'; adminCode.active = true; }
+    if (adminCode) adminCode.active = true;
     else migrated.accessCodes.push({ code: '1234', userId: 'u-admin', createdAt: now(), active: true });
     migrated.notebooks.forEach((book, bookIndex) => {
       book.color = grayPalette[bookIndex % grayPalette.length];
@@ -120,6 +121,32 @@
       if (/^on/i.test(attr.name) || (['href', 'src'].includes(attr.name) && /^javascript:/i.test(attr.value))) node.removeAttribute(attr.name);
     }));
     return template.innerHTML;
+  }
+  function syncFormatToolbarState() {
+    const selection = document.getSelection();
+    const editor = $('#noteContent');
+    if (!selection?.anchorNode || !editor.contains(selection.anchorNode)) return;
+    const statefulCommands = ['bold', 'italic', 'underline', 'insertUnorderedList', 'justifyLeft', 'justifyCenter', 'justifyRight'];
+    statefulCommands.forEach(command => {
+      const button = $(`.format-toolbar [data-command="${command}"]`);
+      if (!button) return;
+      try { button.classList.toggle('is-active', document.queryCommandState(command)); }
+      catch { button.classList.remove('is-active'); }
+    });
+    const selectCommands = [
+      ['#formatBlockSelect', 'formatBlock', value => value.replace(/[<>]/g, '').toLowerCase()],
+      ['#fontFamilySelect', 'fontName', value => value.replace(/["']/g, '')],
+      ['#fontSizeSelect', 'fontSize', value => value]
+    ];
+    selectCommands.forEach(([selector, command, normalize]) => {
+      const select = $(selector);
+      try {
+        const value = normalize(String(document.queryCommandValue(command) || ''));
+        const option = [...select.options].find(item => item.value.toLowerCase() === value.toLowerCase());
+        if (option) select.value = option.value;
+        select.classList.toggle('has-active-format', Boolean(value));
+      } catch { select.classList.remove('has-active-format'); }
+    });
   }
   function stripHtml(html = '') {
     const element = document.createElement('div');
@@ -169,7 +196,7 @@
   }
 
   function login(username, code) {
-    const match = state.accessCodes.find(item => item.active && item.code.toUpperCase() === code.trim().toUpperCase());
+    const match = state.accessCodes.find(item => item.active && item.code === code.trim());
     const user = match ? getUser(match.userId) : null;
     if (!match || !user || user.username.toLowerCase() !== username.trim().toLowerCase()) {
       $('#loginHint').textContent = 'Brugernavn eller kode er forkert. Prøv alex / NORD-2026 eller kontakt sunke.';
@@ -181,6 +208,72 @@
     $('#loginScreen').classList.add('is-hidden');
     $('#appShell').classList.remove('is-hidden');
     initialiseUserView();
+  }
+
+  function openProfile() {
+    if (!currentUser) return;
+    const groups = (currentUser.groupIds || []).map(id => state.workspaceGroups.find(group => group.id === id)?.name).filter(Boolean);
+    $('#profileAvatar').textContent = currentUser.avatar || initials(currentUser.name);
+    $('#profileAvatar').style.background = currentUser.color;
+    $('#profileDisplayName').textContent = currentUser.name;
+    $('#profileUsername').textContent = `@${currentUser.username}`;
+    $('#profileRole').textContent = currentUser.role === 'admin' ? 'Administrator' : 'Bruger';
+    $('#profileStatus').textContent = mayCreateNotes(currentUser) ? 'Aktiv' : 'Arkiveret · gamle noter er tilgængelige';
+    $('#profileGroups').innerHTML = groups.map(name => `<small>${escapeHtml(name)}</small>`).join('') || '<small>Ingen hovedgruppe</small>';
+    $('#profileName').value = currentUser.name;
+    $('#profileUsernameInput').value = currentUser.username;
+    $('#currentProfileCode').value = '';
+    $('#newProfileCode').value = '';
+    $('#confirmProfileCode').value = '';
+    $('#profileModal').showModal();
+  }
+
+  function saveProfile(event) {
+    event.preventDefault();
+    if (!currentUser) return;
+    const name = $('#profileName').value.trim();
+    const currentCode = $('#currentProfileCode').value;
+    const newCode = $('#newProfileCode').value.trim();
+    const confirmation = $('#confirmProfileCode').value.trim();
+    if (!name) return toast('Visningsnavnet må ikke være tomt.', 'error');
+    if (newCode || currentCode || confirmation) {
+      const activeCode = state.accessCodes.find(item => item.userId === currentUser.id && item.active);
+      if (!activeCode || activeCode.code !== currentCode) return toast('Den nuværende kode er forkert.', 'error');
+      if (newCode.length < 4) return toast('Den nye kode skal være mindst 4 tegn.', 'error');
+      if (newCode !== confirmation) return toast('De to nye koder er ikke ens.', 'error');
+      if (state.accessCodes.some(item => item.active && item.userId !== currentUser.id && item.code === newCode)) return toast('Koden bruges allerede af en anden bruger.', 'error');
+      activeCode.active = false;
+      state.accessCodes.push({ code: newCode, userId: currentUser.id, createdAt: now(), active: true });
+    }
+    currentUser.name = name;
+    currentUser.avatar = initials(name);
+    persistState('Profilen er gemt');
+    initialiseUserView();
+    $('#profileModal').close();
+    toast(newCode ? 'Profil og adgangskode er opdateret.' : 'Profilen er opdateret.');
+  }
+
+  function saveEditorBeforeLogout() {
+    clearTimeout(saveTimer);
+    const page = currentPage();
+    if (!page || !isPageEditable(page)) return;
+    page.title = $('#noteTitle').value.trim() || 'Uden titel';
+    page.content = sanitizeNoteHtml($('#noteContent').innerHTML);
+    page.updatedAt = now();
+    persistState();
+  }
+
+  function logout() {
+    saveEditorBeforeLogout();
+    sessionStorage.removeItem(SESSION_USER_KEY);
+    currentUser = null;
+    $$('dialog[open]').forEach(dialog => dialog.close());
+    $('#appShell').classList.add('is-hidden');
+    $('#loginScreen').classList.remove('is-hidden');
+    $('#loginUsername').value = '';
+    $('#accessCode').value = '';
+    $('#loginHint').innerHTML = 'Log ind med dit brugernavn og din personlige kode.';
+    $('#loginUsername').focus();
   }
 
   function initialiseUserView() {
@@ -416,17 +509,20 @@
     const label = button.querySelector('span');
     button.disabled = true; label.textContent = 'Renskriver…';
     try {
+      const prompt = `Renskriv følgende note på dansk. Ret stavning, store/små bogstaver, punktummer og kommaer, men bevar betydning, tone og præcis HTML-opbygning. Bevar overskrifter, afsnit, lister, links, farver, fremhævninger, tjekbokse og rækkefølge. Returnér KUN HTML uden markdown-hegn.\n\n${page.content}`;
       let rewritten;
-      if (geminiKey) {
-        const prompt = `Renskriv følgende note på dansk. Ret stavning, store/små bogstaver, punktummer og kommaer, men bevar betydning, tone og præcis HTML-opbygning. Bevar overskrifter, afsnit, lister, links, farver, fremhævninger, tjekbokse og rækkefølge. Returnér KUN HTML uden markdown-hegn.\n\n${page.content}`;
+      let usedCloud = true;
+      try {
         rewritten = (await callGemini(prompt, 'Du er en dansk korrekturlæser. Du må kun rette sproglige fejl og skal bevare HTML-strukturen.')).replace(/^```html\s*|```$/gi, '').trim();
-      } else {
+      } catch (error) {
+        console.warn('Cloud-AI var ikke tilgængelig; bruger lokal renskrivning', error);
+        usedCloud = false;
         rewritten = localRewriteHtml(page.content);
       }
       page.content = sanitizeNoteHtml(rewritten);
       page.updatedAt = now();
       persistState('Noten er renskrevet'); renderNote(); renderPages();
-      toast(geminiKey ? 'AI har renskrevet noten og bevaret opsætningen.' : 'Noten er lokalt renskrevet. Tilføj Gemini for fuld AI-korrektur.');
+      toast(usedCloud ? 'AI har renskrevet noten og bevaret opsætningen.' : 'Cloud-AI svarede ikke, så noten blev renskrevet lokalt.');
     } catch (error) {
       toast(`Renskrivning mislykkedes: ${error.message}`, 'error');
     } finally {
@@ -568,6 +664,8 @@
 
   function switchView(view) {
     activeView = view;
+    $('#appShell').classList.toggle('is-chat-mode', view === 'chat');
+    if (view === 'chat') toggleAi(false);
     $$('.rail-button[data-view]').forEach(button => button.classList.toggle('is-active', button.dataset.view === view));
     $('#chatView').classList.add('is-hidden');
     if (view === 'community') {
@@ -635,24 +733,25 @@
     toggleAi(true); addChatMessage(prompt, 'user'); $('#chatInput').value = '';
     const loading = addChatMessage('Tænker', 'assistant', true);
     try {
-      const answer = geminiKey ? await askGemini(prompt) : localAssistant(prompt);
+      const answer = await askGemini(prompt);
       loading.remove(); addChatMessage(answer, 'assistant');
     } catch (error) {
-      loading.remove(); addChatMessage(`Jeg kunne ikke forbinde til Gemini: ${error.message}. Tjek API-nøgle og model under Indstillinger.`, 'assistant');
+      console.warn('Cloud-AI var ikke tilgængelig; bruger lokal assistent', error);
+      loading.remove(); addChatMessage(`${localAssistant(prompt)}\n\nCloud-AI er midlertidigt utilgængelig: ${error.message}`, 'assistant');
     }
   }
   async function askGemini(prompt) {
     return callGemini(`MINE NOTER:\n${buildNoteContext()}\n\nSPØRGSMÅL:\n${prompt}`, 'Du er Nord AI, en kortfattet dansk skrive- og tænkeassistent. Brug noterne som kontekst, respekter brugerens stil, og sig tydeligt til hvis svaret ikke findes i noterne.');
   }
   async function callGemini(prompt, systemInstruction) {
-    const model = state.settings.geminiModel || 'gemini-2.5-flash';
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+    if (!location.protocol.startsWith('http')) throw new Error('åbn den hostede udgave for cloud-AI');
+    const response = await fetch('/api/gemini', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ system_instruction: { parts: [{ text: systemInstruction }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 1800 } })
+      body: JSON.stringify({ model: state.settings.geminiModel || 'gemini-flash-latest', prompt, systemInstruction })
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message || `HTTP ${response.status}`);
-    return data.candidates?.[0]?.content?.parts?.map(part => part.text).join('\n') || 'Gemini returnerede ikke noget svar.';
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    return data.text || 'Gemini returnerede ikke noget svar.';
   }
   function localAssistant(prompt) {
     const page = currentPage();
@@ -663,19 +762,41 @@
       const tasks = [...(page?.content || '').matchAll(/task-line[^>]*>.*?(?:checked[^>]*>)?\s*([^<]+)/gi)].map(match => match[1].trim());
       return tasks.length ? `Jeg fandt disse handlinger: ${tasks.join(' · ')}` : 'Jeg fandt ingen tydelige opgaver. Prøv at tilføje en tjekliste eller forbind Gemini for en dybere analyse.';
     }
-    if (/forbedr|omskriv|klar/i.test(prompt)) return 'Jeg kan se din skrivestil og note-kontekst. Tilføj en Gemini API-nøgle under Indstillinger, så kan jeg omskrive teksten direkte; uden nøgle laver jeg kun lokale opsummeringer.';
+    if (/forbedr|omskriv|klar/i.test(prompt)) return 'Jeg kan se din skrivestil og note-kontekst. Cloud-AI svarer ikke lige nu, så jeg kan kun lave en enkel lokal analyse.';
     const matches = state.pages.filter(item => item.authorId === currentUser.id && stripHtml(item.content).toLowerCase().includes(prompt.toLowerCase().split(/\s+/)[0] || '___'));
     if (matches.length) return `Jeg fandt emnet i: ${matches.slice(0, 4).map(item => item.title).join(', ')}.`;
-    return 'Jeg kan lokalt opsummere og finde simple forbindelser i dine noter. For et egentligt AI-svar skal du tilføje en Gemini API-nøgle under Indstillinger.';
+    return 'Jeg kan lokalt opsummere og finde simple forbindelser i dine noter, mens cloud-AI er utilgængelig.';
+  }
+
+  async function refreshCloudAiStatus() {
+    const status = $('#cloudAiStatus');
+    status.classList.remove('is-online', 'is-offline');
+    status.querySelector('span').textContent = 'Kontrollerer cloudforbindelsen…';
+    if (!location.protocol.startsWith('http')) {
+      status.classList.add('is-offline');
+      status.querySelector('span').textContent = 'Cloud-AI bruges på den hostede udgave; lokal hjælp virker stadig her.';
+      return;
+    }
+    try {
+      const response = await fetch('/api/gemini/status', { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !data.configured) throw new Error();
+      status.classList.add('is-online');
+      status.querySelector('span').textContent = 'Cloudnøglen er konfigureret og skjult for browseren.';
+    } catch {
+      status.classList.add('is-offline');
+      status.querySelector('span').textContent = 'Cloud-AI er ikke tilgængelig på denne adresse; lokal hjælp bruges som reserve.';
+    }
   }
 
   function openSettings() {
     $('#githubRepo').value = state.settings.githubRepo || '10deep10122/notebook';
     $('#githubBranch').value = state.settings.githubBranch || 'data';
-    $('#geminiModel').value = state.settings.geminiModel || 'gemini-2.5-flash';
-    $('#githubToken').value = githubToken; $('#geminiKey').value = geminiKey;
+    $('#geminiModel').value = state.settings.geminiModel || 'gemini-flash-latest';
+    $('#githubToken').value = githubToken;
     $('#githubSettingsSection').classList.toggle('is-hidden', currentUser.role !== 'admin');
     $('#settingsModal').showModal();
+    refreshCloudAiStatus();
   }
   function saveSettings() {
     if (currentUser.role === 'admin') {
@@ -683,8 +804,7 @@
       state.settings.githubBranch = $('#githubBranch').value.trim() || 'data';
       githubToken = $('#githubToken').value.trim();
     }
-    state.settings.geminiModel = $('#geminiModel').value.trim() || 'gemini-2.5-flash';
-    geminiKey = $('#geminiKey').value.trim();
+    state.settings.geminiModel = $('#geminiModel').value.trim() || 'gemini-flash-latest';
     persistState(); updateSyncStatus(); toast('Indstillinger gemt på denne enhed.');
   }
   function updateSyncStatus() {
@@ -954,6 +1074,47 @@
   }
 
   function closeMobilePanels() { $$('.panel-mobile').forEach(panel => panel.classList.remove('is-mobile-open')); }
+  function setupPanelResizers() {
+    const config = {
+      books: { property: '--books', min: 180, max: 360, direction: 1 },
+      pages: { property: '--pages', min: 210, max: 440, direction: 1 },
+      ai: { property: '--ai-width', min: 280, max: 560, direction: -1 }
+    };
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(PANEL_SIZE_KEY)) || {}; } catch { saved = {}; }
+    Object.entries(config).forEach(([name, item]) => {
+      const value = Number(saved[name]);
+      if (Number.isFinite(value)) document.documentElement.style.setProperty(item.property, `${Math.min(item.max, Math.max(item.min, value))}px`);
+    });
+    $$('[data-resize-panel]').forEach(handle => {
+      handle.addEventListener('pointerdown', event => {
+        if (innerWidth <= 850) return;
+        const name = handle.dataset.resizePanel;
+        const item = config[name];
+        const startX = event.clientX;
+        const startSize = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(item.property));
+        handle.setPointerCapture(event.pointerId);
+        handle.classList.add('is-dragging');
+        document.body.classList.add('is-resizing-panels');
+        const move = moveEvent => {
+          const next = Math.min(item.max, Math.max(item.min, startSize + ((moveEvent.clientX - startX) * item.direction)));
+          document.documentElement.style.setProperty(item.property, `${Math.round(next)}px`);
+          saved[name] = Math.round(next);
+        };
+        const stop = () => {
+          handle.classList.remove('is-dragging');
+          document.body.classList.remove('is-resizing-panels');
+          localStorage.setItem(PANEL_SIZE_KEY, JSON.stringify(saved));
+          handle.removeEventListener('pointermove', move);
+          handle.removeEventListener('pointerup', stop);
+          handle.removeEventListener('pointercancel', stop);
+        };
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', stop);
+        handle.addEventListener('pointercancel', stop);
+      });
+    });
+  }
   function bindEvents() {
     $('#loginForm').addEventListener('submit', event => { event.preventDefault(); login($('#loginUsername').value, $('#accessCode').value); });
     $$('[data-fill-code]').forEach(button => button.addEventListener('click', () => { $('#loginUsername').value = button.dataset.fillUser; $('#accessCode').value = button.dataset.fillCode; $('#accessCode').focus(); }));
@@ -966,11 +1127,14 @@
     $('#favoriteButton').addEventListener('click', () => { const page = currentPage(); if (!page) return; page.favorite = !page.favorite; page.updatedAt = now(); persistState(); renderNote(); renderPages(); });
     $('.format-toolbar').addEventListener('click', event => {
       const button = event.target.closest('[data-command]'); if (!button) return;
-      event.preventDefault(); $('#noteContent').focus(); document.execCommand(button.dataset.command, false, button.dataset.value || null); queueNoteSave();
+      event.preventDefault(); $('#noteContent').focus(); document.execCommand(button.dataset.command, false, button.dataset.value || null); queueNoteSave(); syncFormatToolbarState();
     });
     $('#formatBlockSelect').addEventListener('change', event => { $('#noteContent').focus(); document.execCommand('formatBlock', false, event.target.value); queueNoteSave(); });
     $('#fontFamilySelect').addEventListener('change', event => { $('#noteContent').focus(); document.execCommand('fontName', false, event.target.value); queueNoteSave(); });
     $('#fontSizeSelect').addEventListener('change', event => { $('#noteContent').focus(); document.execCommand('fontSize', false, event.target.value); queueNoteSave(); });
+    $('#noteContent').addEventListener('keyup', syncFormatToolbarState);
+    $('#noteContent').addEventListener('mouseup', syncFormatToolbarState);
+    document.addEventListener('selectionchange', syncFormatToolbarState);
     $('#textColorInput').addEventListener('input', event => { $('#noteContent').focus(); document.execCommand('foreColor', false, event.target.value); queueNoteSave(); });
     $('#highlightColorInput').addEventListener('input', event => { $('#noteContent').focus(); document.execCommand('hiliteColor', false, event.target.value); queueNoteSave(); });
     $('#googleButton').addEventListener('click', () => {
@@ -991,6 +1155,10 @@
     $('#chatInput').addEventListener('input', event => { event.target.style.height = 'auto'; event.target.style.height = `${Math.min(event.target.scrollHeight, 120)}px`; });
     $$('[data-ai-prompt]').forEach(button => button.addEventListener('click', () => askAI(button.dataset.aiPrompt)));
     $('#settingsButton').addEventListener('click', openSettings); $$('[data-open-modal="settingsModal"]').forEach(button => button.addEventListener('click', openSettings));
+    $('#railAvatar').addEventListener('click', openProfile);
+    $('#profileForm').addEventListener('submit', saveProfile);
+    $('[data-close-profile]').addEventListener('click', () => $('#profileModal').close());
+    $('#logoutButton').addEventListener('click', logout);
     $('#settingsForm').addEventListener('submit', saveSettings); $('#testGithubButton').addEventListener('click', () => syncGithub().catch(error => toast(error.message, 'error'))); $('#syncButton').addEventListener('click', () => githubToken ? syncGithub().catch(error => toast(error.message, 'error')) : openSettings());
     $('#connectLocalDataFolder').addEventListener('click', connectLocalDataFolder); $('#syncLocalDataButton').addEventListener('click', () => syncLocalDataFolder(true).catch(error => toast(`Lokal datasynkronisering mislykkedes: ${error.message}`, 'error')));
     $('#importLocalDataButton').addEventListener('click', () => $('#importLocalDataInput').click()); $('#importLocalDataInput').addEventListener('change', event => importLocalData(event.target.files?.[0])); $('#downloadLocalDataButton').addEventListener('click', downloadLocalData);
@@ -1011,18 +1179,12 @@
       if (event.key === 'Escape') closeMobilePanels();
     });
     window.addEventListener('beforeunload', () => {
-      clearTimeout(saveTimer);
-      const page = currentPage();
-      if (page && isPageEditable(page)) {
-        page.title = $('#noteTitle').value.trim() || 'Uden titel';
-        page.content = sanitizeNoteHtml($('#noteContent').innerHTML);
-        page.updatedAt = now();
-        persistState();
-      }
+      saveEditorBeforeLogout();
     });
   }
 
   bindEvents();
+  setupPanelResizers();
   restoreLocalDataFolder().then(loadAdjacentDataFile);
   const sessionUser = sessionStorage.getItem(SESSION_USER_KEY);
   if (sessionUser && getUser(sessionUser)) { currentUser = getUser(sessionUser); $('#loginScreen').classList.add('is-hidden'); $('#appShell').classList.remove('is-hidden'); initialiseUserView(); }

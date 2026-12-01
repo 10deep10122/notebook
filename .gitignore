@@ -1,1 +1,3 @@
 data/nordnote.json
+site-dist/
+*.tar.gz

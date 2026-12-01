@@ -77,6 +77,7 @@
       <div class="workspace-switcher"><span class="workspace-icon">P</span><div><strong id="workspaceName">Personligt</strong><small>Privat arbejdsrum</small></div><button class="icon-button compact"><svg><use href="#i-dots"/></svg></button></div>
       <nav class="notebook-list" id="notebookList"></nav>
       <div class="panel-bottom-card"><svg><use href="#i-cloud"/></svg><div><strong id="syncLabel">Kun på denne enhed</strong><small id="syncDetail">Forbind GitHub for skybackup</small></div><button class="text-action" data-open-modal="settingsModal">Opsæt</button></div>
+      <div class="panel-resizer" data-resize-panel="books" role="separator" aria-label="Ændr bredden på notesbøger"></div>
     </aside>
 
     <aside class="pages-panel panel-mobile" id="pagesPanel">
@@ -89,6 +90,7 @@
       <label class="side-search"><svg><use href="#i-search"/></svg><input id="pageSearch" placeholder="Søg i sider..."></label>
       <div class="page-list" id="pageList"></div>
       <button class="trash-link" id="trashButton"><svg><use href="#i-trash"/></svg> Papirkurv <span id="trashCount">0</span></button>
+      <div class="panel-resizer" data-resize-panel="pages" role="separator" aria-label="Ændr bredden på sider"></div>
     </aside>
 
     <section class="workspace" id="workspace">
@@ -142,6 +144,7 @@
     </section>
 
     <aside class="ai-panel" id="aiPanel" aria-label="AI-assistent">
+      <div class="panel-resizer panel-resizer-left" data-resize-panel="ai" role="separator" aria-label="Ændr bredden på AI-panelet"></div>
       <header><div class="ai-identity"><span><svg><use href="#i-spark"/></svg></span><div><strong>Nord AI</strong><small><i></i> Klar · kender dine noter</small></div></div><button class="icon-button" id="closeAiButton"><svg><use href="#i-close"/></svg></button></header>
       <div class="ai-context"><span>AKTIV KONTEKST</span><strong id="aiContextTitle">Denne note</strong><button id="contextToggle" class="switch is-on" aria-label="Brug alle noter"><i></i></button></div>
       <div class="chat-messages" id="chatMessages"><div class="message assistant"><div class="message-mark"><svg><use href="#i-spark"/></svg></div><div><p>Hej! Jeg kan hjælpe med at opsummere, finde forbindelser eller skrive videre i din stil.</p><div class="suggestion-row"><button data-ai-prompt="Opsummér denne note">Opsummér</button><button data-ai-prompt="Find mine næste handlinger">Næste handlinger</button><button data-ai-prompt="Gør teksten mere klar">Forbedr tekst</button></div></div></div></div>
@@ -166,10 +169,21 @@
       <header><div><p class="overline">INDSTILLINGER</p><h2>Forbind dine værktøjer</h2></div><button value="cancel" class="icon-button"><svg><use href="#i-close"/></svg></button></header>
       <div class="settings-section"><div class="integration-title"><span class="integration-icon"><svg><use href="#i-note"/></svg></span><div><strong>Lokal datamappe · primær lagring</strong><small>Indlæs og gem automatisk alle noter, chats og brugere i data/nordnote.json på din pc</small></div></div><div class="backup-actions local-data-actions"><button type="button" class="secondary-button" id="connectLocalDataFolder">Vælg data-mappe</button><button type="button" class="secondary-button" id="syncLocalDataButton">Indlæs og gem nu</button><button type="button" class="secondary-button" id="importLocalDataButton">Importér JSON</button><button type="button" class="secondary-button" id="downloadLocalDataButton">Download JSON</button><input class="is-hidden" type="file" id="importLocalDataInput" accept="application/json,.json"></div><p class="security-note" id="localDataStatus">Ikke forbundet. Vælg projektets data-mappe én gang.</p></div>
       <div class="settings-section admin-only" id="githubSettingsSection"><div class="integration-title"><span class="integration-icon"><svg><use href="#i-github"/></svg></span><div><strong>GitHub cloud · kun admin</strong><small>Gem noter, chats og adgangskoder på data-branchen</small></div></div><div class="form-grid"><label>Repository<input id="githubRepo" placeholder="brugernavn/repository"></label><label>Data-branch<input id="githubBranch" value="data"></label><label class="full-width">Fine-grained token<input id="githubToken" type="password" placeholder="Gemmes kun i denne browsersession"></label></div><button type="button" class="secondary-button wide" id="testGithubButton">Test og synkronisér</button></div>
-      <div class="settings-section"><div class="integration-title"><span class="integration-icon ai"><svg><use href="#i-spark"/></svg></span><div><strong>Gemini AI</strong><small>Bruger dine valgte noter som kontekst</small></div></div><div class="form-grid"><label>Model<input id="geminiModel" value="gemini-2.5-flash"></label><label class="full-width">API-nøgle<input id="geminiKey" type="password" placeholder="Gemmes kun i denne browsersession"></label></div></div>
+      <div class="settings-section"><div class="integration-title"><span class="integration-icon ai"><svg><use href="#i-spark"/></svg></span><div><strong>Gemini AI · cloudbeskyttet</strong><small>API-nøglen ligger som en hemmelig cloudværdi og sendes aldrig til browseren</small></div></div><div class="form-grid"><label class="full-width">Model<input id="geminiModel" value="gemini-flash-latest" placeholder="gemini-flash-latest"></label></div><p class="cloud-status" id="cloudAiStatus"><i></i><span>Kontrollerer cloudforbindelsen…</span></p></div>
       <div class="settings-section"><div class="integration-title"><span class="integration-icon"><svg><use href="#i-cloud"/></svg></span><div><strong>OneDrive personlig · privat backup</strong><small>Skriv redigerbare Word-backups direkte til din synkroniserede OneDrive-mappe</small></div></div><div class="backup-actions"><button type="button" class="secondary-button" id="chooseOneDriveFolder">Vælg OneDrive-mappe</button><button type="button" class="secondary-button" id="backupOneDriveButton">Aktiv note (.doc)</button><button type="button" class="secondary-button" id="backupAllOneDriveButton">Alle mine noter</button></div><p class="security-note" id="oneDriveStatus">Ingen mappe valgt. Mappen huskes kun i den åbne fane.</p></div>
-      <p class="security-note">Nøgler skrives aldrig ind i projektfilerne eller localStorage. De lever kun i den åbne fane.</p>
+      <p class="security-note">Gemini-nøglen gemmes ikke i projektfiler, localStorage eller GitHub-data. GitHub-tokenet lever kun i den åbne fane.</p>
       <button value="default" class="primary-button wide" id="saveSettingsButton">Gem indstillinger</button>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="profileModal">
+    <form class="modal-card profile-card" id="profileForm">
+      <header><div><p class="overline">MIN PROFIL</p><h2>Konto og sikkerhed</h2></div><button type="button" class="icon-button" data-close-profile><svg><use href="#i-close"/></svg></button></header>
+      <section class="profile-summary"><span class="avatar profile-avatar" id="profileAvatar">SU</span><div><strong id="profileDisplayName">Sunke</strong><span id="profileUsername">@sunke</span><div class="profile-badges"><small id="profileRole">Administrator</small><small id="profileStatus">Aktiv</small></div></div></section>
+      <div class="profile-groups"><span>Hovedgrupper</span><div id="profileGroups"></div></div>
+      <div class="settings-section profile-section"><h3>Profiloplysninger</h3><div class="form-grid"><label class="full-width">Visningsnavn<input id="profileName" autocomplete="name"></label><label class="full-width">Brugernavn<input id="profileUsernameInput" readonly></label></div></div>
+      <div class="settings-section profile-section"><h3>Skift adgangskode</h3><p class="security-note">Lad felterne stå tomme, hvis du kun ændrer dit navn.</p><div class="form-grid"><label class="full-width">Nuværende kode<input id="currentProfileCode" type="password" autocomplete="current-password"></label><label>Ny kode<input id="newProfileCode" type="password" autocomplete="new-password" minlength="4"></label><label>Gentag ny kode<input id="confirmProfileCode" type="password" autocomplete="new-password" minlength="4"></label></div></div>
+      <div class="profile-actions"><button type="button" class="secondary-button logout-button" id="logoutButton">Log ud</button><button type="submit" class="primary-button">Gem profil</button></div>
     </form>
   </dialog>
 

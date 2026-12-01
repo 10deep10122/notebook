@@ -1,6 +1,6 @@
 # NordNote
 
-En mørk, buildless HTML-prototype til et socialt notesprogram med notesbøger, sektioner, sider, Word-lignende formatering, offentlig deling inden for hovedgrupper, private chats, admin-oprettede adgangskoder, GitHub-backup, OneDrive-failsafe og Gemini-assistent.
+En mørk HTML-noteapp med notesbøger, sektioner, sider, Word-lignende formatering, offentlig deling inden for hovedgrupper, private chats, profil og kodeændring, GitHub-backup, OneDrive-failsafe og en cloudbeskyttet Gemini-assistent.
 
 ## Lokal start
 
@@ -35,7 +35,9 @@ Repositoryet skal være **privat**, før data-sync bruges. Ellers kan noter, cha
 
 ## Data og sikkerhed
 
-Noter og chats gemmes automatisk i browserens `localStorage`. GitHub- og Gemini-nøgler gemmes kun i den aktuelle browsersession og skrives aldrig til projektet. Brug et privat GitHub-repository og et begrænset fine-grained token.
+Noter og chats gemmes automatisk i browserens `localStorage` og kan synkroniseres til den valgte lokale datamappe. GitHub-tokenet gemmes kun i den aktuelle browsersession. Gemini-nøglen ligger som den hemmelige Sites-miljøvariabel `GEMINI_API_KEY`; den sendes aldrig til browseren og skrives aldrig til projektet, localStorage eller GitHub-data.
+
+Hver bruger kan åbne sin profil via avataren nederst til venstre, ændre visningsnavn og personlig adgangskode samt logge ud. Panelerne til notesbøger, sider og AI kan trækkes bredere eller smallere på desktop. I chatvisningen skjules note-paneler og noteværktøjer automatisk.
 
 GitHub-sync er kun tilgængelig for admin og skriver til `data`-branchen. Almindelige brugere kan vælge Privat/Offentlig pr. note, men offentlige noter vises kun til brugere i samme hovedgruppe.
 
@@ -43,4 +45,15 @@ Admin kan slette/arkivere en bruger uden at slette kontoen eller gamle noter. En
 
 OneDrive-backup bruger browserens mappevælger til at skrive Word-kompatible `.doc`-filer direkte til en lokalt synkroniseret personlig OneDrive-mappe. Ingen Microsoft-token gemmes. Hvis mappeadgang ikke understøttes, downloades filerne lokalt.
 
-GitHub-sync skriver en enkelt fil til `data/nordnote.json`. I en rigtig produktion bør loginvalidering og AI-kald flyttes til en backend, så tokens og adgangskoder aldrig håndteres i browseren.
+GitHub-sync skriver en enkelt fil til `data/nordnote.json`. Gemini-kald går gennem den hostede Worker på `/api/gemini`, som forsøger den valgte model og reserve-modeller ved midlertidig overbelastning.
+
+## Sites-build
+
+Den hostede udgave pakkes som en Worker med de statiske filer indlejret:
+
+```powershell
+node scripts/build-site-worker.mjs
+node scripts/validate-site-worker.mjs
+```
+
+Build-outputtet ligger i `site-dist/` og versionsstyres ikke.
